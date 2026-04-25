@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Chat</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0f172a;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+header {
+  padding: 15px;
+  background: #020617;
+  text-align: center;
+  font-weight: bold;
+  border-bottom: 1px solid #1e293b;
+}
+
+#chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 15px;
+}
+
+.msg {
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 12px;
+  max-width: 75%;
+  line-height: 1.4;
+}
+
+.user {
+  background: #2563eb;
+  margin-left: auto;
+}
+
+.bot {
+  background: #1e293b;
+  margin-right: auto;
+}
+
+#inputArea {
+  display: flex;
+  padding: 10px;
+  background: #020617;
+}
+
+input {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  outline: none;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+button {
+  margin-left: 10px;
+  padding: 12px 16px;
+  background: #22c55e;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  color: black;
+  font-weight: bold;
+}
+
+.top-btns {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+}
+
+.top-btns button {
+  background: #334155;
+  color: white;
+}
+</style>
+</head>
+
+<body>
+
+<header>🤖 AI Chat</header>
+
+<div class="top-btns">
+  <button onclick="resetChat()">🗑 Reset Chat</button>
+</div>
+
+<div id="chat"></div>
+
+<div id="inputArea">
+  <input id="input" placeholder="Type a message..." />
+  <button onclick="send()">Send</button>
+</div>
+
+<script>
+let chat = document.getElementById("chat");
+let input = document.getElementById("input");
+
+let history = JSON.parse(localStorage.getItem("chat")) || [];
+
+function render() {
+  chat.innerHTML = "";
+  history.forEach(m => {
+    let div = document.createElement("div");
+    div.className = "msg " + m.role;
+    div.innerText = m.text;
+    chat.appendChild(div);
+  });
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function send() {
+  let text = input.value.trim();
+  if (!text) return;
+
+  history.push({ role: "user", text });
+  input.value = "";
+  render();
+
+  // Show loading
+  let loading = document.createElement("div");
+  loading.className = "msg bot";
+  loading.innerText = "Typing...";
+  chat.appendChild(loading);
+  chat.scrollTop = chat.scrollHeight;
+
+  try {
+    let res = await fetch("http://localhost:5000/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ message: text })
+    });
+
+    let data = await res.json();
+
+    // Remove loading
+    loading.remove();
+
+    history.push({ role: "bot", text: data.reply });
+
+  } catch (err) {
+    loading.innerText = "❌ Error connecting to AI";
+  }
+
+  localStorage.setItem("chat", JSON.stringify(history));
+  render();
+}
+
+function resetChat() {
+  history = [];
+  localStorage.removeItem("chat");
+  render();
+}
+
+// Enter key support
+input.addEventListener("keypress", function(e) {
+  if (e.key === "Enter") {
+    send();
+  }
+});
+
+render();
+</script>
+
+</body>
+</html>
